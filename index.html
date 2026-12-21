@@ -850,16 +850,8 @@ function buildStatic(){
   S.lineCap="round";S.lineJoin="round";S.shadowColor="#ff7a18";S.shadowBlur=7;S.strokeStyle="#ff9436";
   S.lineWidth=2.4;GE.forEach(e=>{S.beginPath();S.moveTo(GN[e[0]][0],GN[e[0]][1]);S.lineTo(GN[e[1]][0],GN[e[1]][1]);S.stroke()});
   S.lineWidth=1.7;S.globalAlpha=.8;GDEC.forEach(pl=>{S.beginPath();pl.forEach((p,i)=>i?S.lineTo(p[0],p[1]):S.moveTo(p[0],p[1]));S.stroke()});S.globalAlpha=1;
-  S.shadowBlur=3;S.fillStyle="#d9792a";S.font=GF(14);S.textAlign="center";
-  const rot=(t,x,y,a)=>{S.save();S.translate(x,y);S.rotate(a);S.fillText(t,0,0);S.restore()};
-  rot("AV. DES PROJETS",211,MY(150),-Math.PI/2);rot("RUE DN MADE",88,MY(150),-Math.PI/2);rot("BD NUMERIQUE",344,MY(150),-Math.PI/2);
-  rot("RUE DU SON",162,MY(190),0);rot("VIA INTERFACE",278,MY(98),0);rot("RUE DU CODE",278,MY(190),0);
-  S.fillStyle="#ff9436";S.textAlign="left";S.shadowBlur=6;S.font=GF(18);
-  S.fillText("IN",20,34);S.fillText("OUT",394,40);
-  S.strokeStyle="#ff9436";S.lineWidth=2;[0,1,2].forEach(i=>{const a=i*Math.PI/3;S.beginPath();S.moveTo(68-Math.cos(a)*8,28-Math.sin(a)*8);S.lineTo(68+Math.cos(a)*8,28+Math.sin(a)*8);S.stroke()});
-  S.beginPath();S.arc(364,34,13,0,7);S.stroke();S.font=GF(12);S.fillText("N",359,39);
-  S.font=GF(16);S.fillText("MENU",18,MY(96));S.fillText("MOVE",18,MY(128));S.fillText("PAN",18,MY(184));
-  S.beginPath();S.moveTo(32,MY(134));S.lineTo(23,MY(152));S.lineTo(41,MY(152));S.closePath();S.fill();
+  S.fillStyle="#ff9436";S.textAlign="left";S.shadowBlur=6;  S.strokeStyle="#ff9436";S.lineWidth=2;[0,1,2].forEach(i=>{const a=i*Math.PI/3;S.beginPath();S.moveTo(68-Math.cos(a)*8,28-Math.sin(a)*8);S.lineTo(68+Math.cos(a)*8,28+Math.sin(a)*8);S.stroke()});
+  S.beginPath();S.arc(364,34,13,0,7);S.stroke();
   S.restore();
   const L=GL.getContext("2d");L.clearRect(0,0,640,GH);L.fillStyle="rgba(0,0,0,.24)";for(let y=SCR.y;y<SCR.y+SCR.h;y+=3)L.fillRect(SCR.x,y,SCR.w,1);
   const v=L.createRadialGradient(225,200,120,225,200,330);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.5)");L.fillStyle=v;L.fillRect(SCR.x,SCR.y,SCR.w,SCR.h);
@@ -881,21 +873,13 @@ function drawRadio(t){
   /* flèche « vous êtes ici », orientée vers le premier tronçon */
   const a0=rt.pts[0],a1=rt.pts[1],ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0])+Math.PI/2,pu=1+.18*Math.sin(t*5);
   R.save();R.translate(a0[0],a0[1]);R.rotate(ang);R.scale(pu,pu);R.fillStyle="#ffd2a0";R.beginPath();R.moveTo(0,-11);R.lineTo(8,8);R.lineTo(0,4);R.lineTo(-8,8);R.closePath();R.fill();R.restore();
-  R.shadowBlur=5;R.fillStyle="#ff9436";R.font=GF(16);R.textAlign="left";R.fillText("ICI",a0[0]+14,a0[1]+4);
-  /* repères des 4 destinations */
+    /* repères des 4 destinations */
   DEST.forEach((D,i)=>{
     const p=GN[D.node],sel=i==cur,hv=hover&&(hover.t=="mark"||hover.t=="btn")&&hover.i==i,blink=sel&&Math.sin(t*7)>0;
     R.shadowBlur=sel?14:hv?12:6;R.lineWidth=2;R.strokeStyle=sel||hv?"#ffd2a0":"#ff9436";R.fillStyle=blink||hv?"#ffd2a0":"#060302";
     R.beginPath();R.rect(p[0]-6,p[1]-6,12,12);R.fill();R.stroke();
     if(sel){R.beginPath();R.arc(p[0],p[1],11+3*Math.sin(t*4),0,7);R.stroke()}
-    R.font=GF(sel?20:17);R.textAlign=D.al;R.fillStyle=sel||hv?"#ffd9ae":"#ff9436";R.globalAlpha=sel||hv?1:.8;
-    const tx=p[0]+D.dx,ty=p[1]+D.dy+4;R.fillText(D.name,tx,ty);R.globalAlpha=1;
-    if(sel){const w=R.measureText(D.name).width,x0=D.al=="left"?tx:tx-w;R.lineWidth=1.5;R.beginPath();R.moveTo(x0-3,ty-13);R.lineTo(x0-6,ty-13);R.lineTo(x0-6,ty+4);R.lineTo(x0-3,ty+4);R.moveTo(x0+w+3,ty-13);R.lineTo(x0+w+6,ty-13);R.lineTo(x0+w+6,ty+4);R.lineTo(x0+w+3,ty+4);R.stroke()}
   });
-  /* informations de trajet */
-  const dist=Math.round(rt.len*2.6),eta=Math.max(1,Math.round(dist/480));
-  R.shadowBlur=8;R.textAlign="left";R.fillStyle="#ffd9ae";R.font=GF(13);R.font=GF(18);R.fillText("> "+DEST[cur].name,118,32);R.fillStyle="#ff9436";R.font=GF(13);R.fillText(`${(dist/1000).toFixed(1)} KM   ETA ${eta} MIN`,118,52);
-  R.font=GF(18);R.fillText(`${cur+1}/${DEST.length}`,82,36);
   R.restore();
   R.shadowBlur=0;R.globalAlpha=.95+.05*Math.sin(t*40);R.drawImage(GL,0,0);R.globalAlpha=1;
   R.shadowColor="#ff7a18";R.shadowBlur=14;R.strokeStyle="#ff7a18";R.lineWidth=2;R.strokeRect(SCR.x,SCR.y,SCR.w,SCR.h);R.shadowBlur=0;
