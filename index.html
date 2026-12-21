@@ -953,15 +953,17 @@ function applyVol(){
 function startAmbience(){
   ambG=ctx.createGain();ambG.gain.value=0;ambG.connect(masterG);
   const loop=(kind,sec,fl,gain)=>{const s=ctx.createBufferSource();s.buffer=mkBuf(kind,sec);s.loop=true;let n=s;for(const f of fl){const b=ctx.createBiquadFilter();b.type=f[0];b.frequency.value=f[1];if(f[2])b.Q.value=f[2];n.connect(b);n=b}const g=ctx.createGain();g.gain.value=gain;n.connect(g);g.connect(ambG);s.start(0,Math.random()*sec*.5);return g};
-  loop("brown",5,[["lowpass",460,.7]],.5);                                   /* roulement */
-  loop("pink",4,[["highpass",1400,.5],["lowpass",7000]],.085);               /* pneus sur l'eau */
-  loop("pink",5,[["bandpass",520,.4]],.07);                                  /* vent */
-  loop("rain",3,[["highpass",1800],["lowpass",8000]],.55);                   /* pluie sur le toit */
-  loop("pink",6,[["lowpass",700]],.07);                                      /* ville au loin */
-  const o1=ctx.createOscillator(),o2=ctx.createOscillator(),o3=ctx.createOscillator();o1.type="sawtooth";o2.type="square";o3.type="triangle";
-  const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=380;lp.Q.value=1.2;
-  const lump=ctx.createGain();lump.gain.value=.65;const lf=ctx.createOscillator(),lfg=ctx.createGain();lf.frequency.value=9;lfg.gain.value=.3;lf.connect(lfg);lfg.connect(lump.gain);lf.start();
-  const eg=ctx.createGain();eg.gain.value=.17;[o1,o2,o3].forEach(o=>{o.connect(lp);o.start()});lp.connect(lump);lump.connect(eg);eg.connect(ambG);
+  loop("brown",6,[["lowpass",420,.7]],.5);                                   /* roulement doux de la route */
+  loop("pink",8,[["lowpass",850,.5]],.16);                                   /* rumeur de ville continue */
+  const sw=loop("brown",7,[["bandpass",330,.5]],.0);                         /* circulation lointaine qui monte et descend */
+  {const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=.07;lg.gain.value=.09;l.connect(lg);lg.connect(sw.gain);sw.gain.value=.11;l.start()}
+  const sw2=loop("pink",9,[["bandpass",520,.4],["lowpass",1100]],.0);
+  {const l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=.043;lg.gain.value=.05;l.connect(lg);lg.connect(sw2.gain);sw2.gain.value=.06;l.start()}
+  /* moteur : scie filtrée + sous-grave, sans composante rêche */
+  const o1=ctx.createOscillator(),o2=ctx.createOscillator(),o3=ctx.createOscillator();o1.type="sawtooth";o2.type="triangle";o3.type="sine";
+  const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=260;lp.Q.value=.8;
+  const lump=ctx.createGain();lump.gain.value=.9;const lf=ctx.createOscillator(),lfg=ctx.createGain();lf.frequency.value=6;lfg.gain.value=.1;lf.connect(lfg);lfg.connect(lump.gain);lf.start();
+  const eg=ctx.createGain();eg.gain.value=.2;[o1,o2,o3].forEach(o=>{o.connect(lp);o.start()});lp.connect(lump);lump.connect(eg);eg.connect(ambG);
   engO=[o1,o2,o3];
 }
 function ambTick(t){
@@ -975,8 +977,8 @@ function carPass(){
   const n=ctx.currentTime+.02,dur=2.4,sum=ctx.createGain(),pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
   sum.gain.setValueAtTime(0,n);sum.gain.linearRampToValueAtTime(.85,n+.95);sum.gain.linearRampToValueAtTime(.0001,n+dur);
   const ns=ctx.createBufferSource();ns.buffer=whiteBuf;ns.loop=true;
-  const bp=ctx.createBiquadFilter();bp.type="bandpass";bp.Q.value=.7;bp.frequency.setValueAtTime(1900,n);bp.frequency.exponentialRampToValueAtTime(380,n+dur);
-  const ng=ctx.createGain();ng.gain.value=.6;ns.connect(bp);bp.connect(ng);ng.connect(sum);
+  const bp=ctx.createBiquadFilter();bp.type="bandpass";bp.Q.value=.7;bp.frequency.setValueAtTime(1000,n);bp.frequency.exponentialRampToValueAtTime(260,n+dur);
+  const ng=ctx.createGain();ng.gain.value=.4;ns.connect(bp);bp.connect(ng);ng.connect(sum);
   const o=ctx.createOscillator();o.type="sawtooth";o.frequency.setValueAtTime(190+Math.random()*40,n);o.frequency.exponentialRampToValueAtTime(110,n+dur);
   const ol=ctx.createBiquadFilter();ol.type="lowpass";ol.frequency.value=520;const og=ctx.createGain();og.gain.value=.22;o.connect(ol);ol.connect(og);og.connect(sum);
   if(pan){pan.pan.setValueAtTime(-.2,n);pan.pan.linearRampToValueAtTime(-.95,n+.95);pan.pan.linearRampToValueAtTime(-.45,n+dur);sum.connect(pan);pan.connect(ambG)}else sum.connect(ambG);
