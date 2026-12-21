@@ -816,57 +816,114 @@ const sp2=new THREE.Mesh(new THREE.BoxGeometry(.035,.2,.03),wm);sp2.position.y=-
 wheel.position.set(-.38,.7,-.15);wheel.rotation.x=-.42;scene.add(wheel);
 
 /* Radio (canvas interactif) */
-const RC=document.createElement("canvas");RC.width=640;RC.height=200;const R=RC.getContext("2d");
-const radioTex=new THREE.CanvasTexture(RC);
-const SCR={x:118,y:24,w:404,h:96},KNOB={x:60,y:100,r:38},BTN=[0,1,2,3].map(i=>({x:130+i*105,y:136,w:96,h:46}));
-/* la police Radio n'a pas d'accents : on les retire pour l'affichage de la radio */
+/* ===== GPS : on choisit une destination (= un projet) sur une carte vectorielle orange/noir ===== */
+const GH=400,SCR={x:10,y:10,w:430,h:380},GBTN=[0,1,2,3].map(i=>({x:454,y:34+i*74,w:176,h:66})),GGO={x:454,y:334,w:176,h:56};
+const MY=y=>96+(y-66)*1.52;
+/* la police Radio n'a pas d'accents : on les retire pour l'affichage */
 function clean(t){return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
-document.fonts.load("26px Radio");
+/* --- réseau routier (coordonnées en pixels du canvas) : a0 = « vous êtes ici » --- */
+const GN={a0:[225,236],a1:[225,196],a2:[225,150],a3:[225,104],a4:[225,66],h0:[100,196],h1:[100,104],b1:[330,196],b2:[330,150],b3:[330,104],b4:[330,70],d2:[412,72],d4:[412,166]};
+const GE=[["a0","a1"],["a1","a2"],["a2","a3"],["a3","a4"],["h0","a1"],["h0","h1"],["h1","a3"],["a3","b3"],["a2","b2"],["a1","b1"],["b1","b2"],["b2","b3"],["b3","b4"],["b4","d2"],["b2","d4"],["a4","b4"]];
+Object.keys(GN).forEach(k=>GN[k][1]=Math.round(MY(GN[k][1])));
+const GDEC=[[[330,196],[412,196]],[[100,104],[78,80]],[[100,150],[74,136]],[[412,72],[428,104]],[[330,104],[392,114],[412,134]],[[225,236],[186,248]],[[100,196],[76,224]],[[412,166],[430,150]],[[225,66],[196,58],[160,70]],[[160,150],[225,150]],[[270,236],[330,196]],[[270,104],[270,66]]];
+GDEC.forEach(pl=>pl.forEach(p=>p[1]=Math.round(MY(p[1]))));
+const DEST=[{node:"a4",name:"CYCLOSTYLE",dx:14,dy:-3,al:"left"},{node:"d2",name:"PIXEL MUSIK",dx:6,dy:20,al:"right"},{node:"h1",name:"MEMOIRE",dx:10,dy:22,al:"left"},{node:"d4",name:"LE NUANCIER",dx:6,dy:20,al:"right"}];
+function gRoute(a,b){
+  const d={},prev={},q=new Set(Object.keys(GN));Object.keys(GN).forEach(k=>d[k]=1e9);d[a]=0;
+  while(q.size){let u=null;q.forEach(k=>{if(u===null||d[k]<d[u])u=k});q.delete(u);if(u==b)break;
+    GE.forEach(e=>{const v=e[0]==u?e[1]:e[1]==u?e[0]:null;if(!v)return;const L=Math.hypot(GN[u][0]-GN[v][0],GN[u][1]-GN[v][1]);if(d[u]+L<d[v]){d[v]=d[u]+L;prev[v]=u}})}
+  const path=[b];while(path[0]!=a)path.unshift(prev[path[0]]);return path.map(k=>GN[k]);
+}
+const ROUTES=DEST.map(D=>{const pts=gRoute("a0",D.node),cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{pts,cum,len:cum[cum.length-1]}});
+function routeAt(r,s){let i=1;while(i<r.pts.length-1&&r.cum[i]<s)i++;const k=(s-r.cum[i-1])/(r.cum[i]-r.cum[i-1]||1);return[r.pts[i-1][0]+(r.pts[i][0]-r.pts[i-1][0])*k,r.pts[i-1][1]+(r.pts[i][1]-r.pts[i-1][1])*k]}
+/* --- couches pré-dessinées (routes lumineuses, noms de rues, interface ; lignes de balayage) --- */
+const RC=document.createElement("canvas");RC.width=640;RC.height=GH;const R=RC.getContext("2d");
+const radioTex=new THREE.CanvasTexture(RC);
+const GS=document.createElement("canvas");GS.width=640;GS.height=GH;
+const GL=document.createElement("canvas");GL.width=640;GL.height=GH;
+const GF=s=>s+"px Radio,'Courier New',monospace";
+function buildStatic(){
+  const S=GS.getContext("2d");S.clearRect(0,0,640,GH);
+  S.fillStyle="#060302";S.fillRect(SCR.x,SCR.y,SCR.w,SCR.h);
+  const g=S.createRadialGradient(225,210,20,225,210,340);g.addColorStop(0,"rgba(255,120,30,.11)");g.addColorStop(1,"rgba(0,0,0,0)");S.fillStyle=g;S.fillRect(SCR.x,SCR.y,SCR.w,SCR.h);
+  S.save();S.beginPath();S.rect(SCR.x,SCR.y,SCR.w,SCR.h);S.clip();
+  S.lineCap="round";S.lineJoin="round";S.shadowColor="#ff7a18";S.shadowBlur=7;S.strokeStyle="#ff9436";
+  S.lineWidth=2.4;GE.forEach(e=>{S.beginPath();S.moveTo(GN[e[0]][0],GN[e[0]][1]);S.lineTo(GN[e[1]][0],GN[e[1]][1]);S.stroke()});
+  S.lineWidth=1.7;S.globalAlpha=.8;GDEC.forEach(pl=>{S.beginPath();pl.forEach((p,i)=>i?S.lineTo(p[0],p[1]):S.moveTo(p[0],p[1]));S.stroke()});S.globalAlpha=1;
+  S.shadowBlur=3;S.fillStyle="#d9792a";S.font=GF(14);S.textAlign="center";
+  const rot=(t,x,y,a)=>{S.save();S.translate(x,y);S.rotate(a);S.fillText(t,0,0);S.restore()};
+  rot("AV. DES PROJETS",211,MY(150),-Math.PI/2);rot("RUE DN MADE",88,MY(150),-Math.PI/2);rot("BD NUMERIQUE",344,MY(150),-Math.PI/2);
+  rot("RUE DU SON",162,MY(190),0);rot("VIA INTERFACE",278,MY(98),0);rot("RUE DU CODE",278,MY(190),0);
+  S.fillStyle="#ff9436";S.textAlign="left";S.shadowBlur=6;S.font=GF(18);
+  S.fillText("IN",20,34);S.fillText("OUT",394,40);
+  S.strokeStyle="#ff9436";S.lineWidth=2;[0,1,2].forEach(i=>{const a=i*Math.PI/3;S.beginPath();S.moveTo(68-Math.cos(a)*8,28-Math.sin(a)*8);S.lineTo(68+Math.cos(a)*8,28+Math.sin(a)*8);S.stroke()});
+  S.beginPath();S.arc(364,34,13,0,7);S.stroke();S.font=GF(12);S.fillText("N",359,39);
+  S.font=GF(16);S.fillText("MENU",18,MY(96));S.fillText("MOVE",18,MY(128));S.fillText("PAN",18,MY(184));
+  S.beginPath();S.moveTo(32,MY(134));S.lineTo(23,MY(152));S.lineTo(41,MY(152));S.closePath();S.fill();
+  S.restore();
+  const L=GL.getContext("2d");L.clearRect(0,0,640,GH);L.fillStyle="rgba(0,0,0,.24)";for(let y=SCR.y;y<SCR.y+SCR.h;y+=3)L.fillRect(SCR.x,y,SCR.w,1);
+  const v=L.createRadialGradient(225,200,120,225,200,330);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.5)");L.fillStyle=v;L.fillRect(SCR.x,SCR.y,SCR.w,SCR.h);
+}
+buildStatic();document.fonts.load("26px Radio").then(buildStatic);
+function go(){flash=1;openProject()}
 function drawRadio(t){
-  R.fillStyle="#0d0e12";R.fillRect(0,0,640,200);
-  R.strokeStyle="#262830";R.lineWidth=4;R.strokeRect(2,2,636,196);
-  // bouton rotatif
-  const kg=R.createRadialGradient(KNOB.x,KNOB.y,4,KNOB.x,KNOB.y,KNOB.r);kg.addColorStop(0,"#3a3d48");kg.addColorStop(1,"#14151a");
-  R.fillStyle=kg;R.beginPath();R.arc(KNOB.x,KNOB.y,KNOB.r,0,7);R.fill();
-  R.strokeStyle=hover&&hover.t=="knob"?"#ff9d42":"#4a4e5c";R.lineWidth=3;R.stroke();
-  R.save();R.translate(KNOB.x,KNOB.y);R.rotate(knobRot);R.fillStyle="#ff9d42";R.fillRect(-2,-KNOB.r+5,4,12);R.restore();
-  R.fillStyle="#1b1c22";R.beginPath();R.arc(590,100,28,0,7);R.fill();R.strokeStyle="#3a3d48";R.stroke();
-  // écran LCD
-  R.fillStyle="#1d0e03";R.fillRect(SCR.x,SCR.y,SCR.w,SCR.h);
-  R.shadowColor="#ff7a18";R.shadowBlur=14;R.strokeStyle="#ff7a18";R.lineWidth=2;R.strokeRect(SCR.x,SCR.y,SCR.w,SCR.h);
-  const p={channel:clean(projects[cur].channel),desc:clean(projects[cur].desc)},tw=SCR.w-110;
-  R.save();R.beginPath();R.rect(SCR.x+12,SCR.y+4,tw,SCR.h-8);R.clip();
-  R.fillStyle="#ff9436";R.shadowBlur=12;
-  R.font="26px Radio,'Courier New',monospace";const w1=R.measureText(p.channel).width;
-  const o1=w1>tw?-((t*45)%(w1+50)):0;
-  R.fillText(p.channel,SCR.x+12+o1,SCR.y+42);if(w1>tw)R.fillText(p.channel,SCR.x+12+o1+w1+50,SCR.y+42);
-  R.font="14px Radio,'Courier New',monospace";R.fillStyle="#ffb77d";R.shadowBlur=8;
-  const w2=R.measureText(p.desc).width,o2=w2>tw?-((t*45)%(w2+50)):0;
-  R.fillText(p.desc,SCR.x+12+o2,SCR.y+72);if(w2>tw)R.fillText(p.desc,SCR.x+12+o2+w2+50,SCR.y+72);
+  R.fillStyle="#0d0e12";R.fillRect(0,0,640,GH);
+  R.strokeStyle="#262830";R.lineWidth=4;R.strokeRect(2,2,636,GH-4);
+  R.shadowBlur=0;R.drawImage(GS,0,0);
+  const rt=ROUTES[cur];
+  R.save();R.beginPath();R.rect(SCR.x,SCR.y,SCR.w,SCR.h);R.clip();
+  R.lineCap="round";R.lineJoin="round";R.shadowColor="#ff7a18";R.shadowBlur=12;
+  /* itinéraire : trait clair en pointillés qui avancent */
+  R.strokeStyle="#ffd9ae";R.lineWidth=4.2;R.setLineDash([11,7]);R.lineDashOffset=-t*34;
+  R.beginPath();rt.pts.forEach((p,i)=>i?R.lineTo(p[0],p[1]):R.moveTo(p[0],p[1]));R.stroke();R.setLineDash([]);
+  /* voiture : un point qui roule vers la destination */
+  const bp=routeAt(rt,((t*.2)%1)*rt.len);R.fillStyle="#fff2e0";R.shadowBlur=16;R.beginPath();R.arc(bp[0],bp[1],4.2,0,7);R.fill();
+  /* flèche « vous êtes ici », orientée vers le premier tronçon */
+  const a0=rt.pts[0],a1=rt.pts[1],ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0])+Math.PI/2,pu=1+.18*Math.sin(t*5);
+  R.save();R.translate(a0[0],a0[1]);R.rotate(ang);R.scale(pu,pu);R.fillStyle="#ffd2a0";R.beginPath();R.moveTo(0,-11);R.lineTo(8,8);R.lineTo(0,4);R.lineTo(-8,8);R.closePath();R.fill();R.restore();
+  R.shadowBlur=5;R.fillStyle="#ff9436";R.font=GF(16);R.textAlign="left";R.fillText("ICI",a0[0]+14,a0[1]+4);
+  /* repères des 4 destinations */
+  DEST.forEach((D,i)=>{
+    const p=GN[D.node],sel=i==cur,hv=hover&&(hover.t=="mark"||hover.t=="btn")&&hover.i==i,blink=sel&&Math.sin(t*7)>0;
+    R.shadowBlur=sel?14:hv?12:6;R.lineWidth=2;R.strokeStyle=sel||hv?"#ffd2a0":"#ff9436";R.fillStyle=blink||hv?"#ffd2a0":"#060302";
+    R.beginPath();R.rect(p[0]-6,p[1]-6,12,12);R.fill();R.stroke();
+    if(sel){R.beginPath();R.arc(p[0],p[1],11+3*Math.sin(t*4),0,7);R.stroke()}
+    R.font=GF(sel?20:17);R.textAlign=D.al;R.fillStyle=sel||hv?"#ffd9ae":"#ff9436";R.globalAlpha=sel||hv?1:.8;
+    const tx=p[0]+D.dx,ty=p[1]+D.dy+4;R.fillText(D.name,tx,ty);R.globalAlpha=1;
+    if(sel){const w=R.measureText(D.name).width,x0=D.al=="left"?tx:tx-w;R.lineWidth=1.5;R.beginPath();R.moveTo(x0-3,ty-13);R.lineTo(x0-6,ty-13);R.lineTo(x0-6,ty+4);R.lineTo(x0-3,ty+4);R.moveTo(x0+w+3,ty-13);R.lineTo(x0+w+6,ty-13);R.lineTo(x0+w+6,ty+4);R.lineTo(x0+w+3,ty+4);R.stroke()}
+  });
+  /* informations de trajet */
+  const dist=Math.round(rt.len*2.6),eta=Math.max(1,Math.round(dist/480));
+  R.shadowBlur=8;R.textAlign="left";R.fillStyle="#ffd9ae";R.font=GF(13);R.font=GF(18);R.fillText("> "+DEST[cur].name,118,32);R.fillStyle="#ff9436";R.font=GF(13);R.fillText(`${(dist/1000).toFixed(1)} KM   ETA ${eta} MIN`,118,52);
+  R.font=GF(18);R.fillText(`${cur+1}/${DEST.length}`,82,36);
   R.restore();
-  R.fillStyle="#ff9436";R.shadowBlur=10;R.font="12px Radio,'Courier New',monospace";
-  R.fillText("OPEN",SCR.x+SCR.w-82,SCR.y+55);
-  if(hover&&hover.t=="screen"){R.fillStyle="rgba(255,150,50,.12)";R.fillRect(SCR.x,SCR.y,SCR.w,SCR.h)}
+  R.shadowBlur=0;R.globalAlpha=.95+.05*Math.sin(t*40);R.drawImage(GL,0,0);R.globalAlpha=1;
+  R.shadowColor="#ff7a18";R.shadowBlur=14;R.strokeStyle="#ff7a18";R.lineWidth=2;R.strokeRect(SCR.x,SCR.y,SCR.w,SCR.h);R.shadowBlur=0;
   if(flash>0){R.fillStyle=`rgba(255,200,140,${flash*.3})`;R.fillRect(SCR.x,SCR.y,SCR.w,SCR.h)}
-  R.shadowBlur=0;
-  // presets
-  BTN.forEach((b,i)=>{
+  /* liste des destinations */
+  R.fillStyle="#8c909c";R.font=GF(11);R.textAlign="left";R.fillText("DESTINATIONS",456,24);
+  GBTN.forEach((b,i)=>{
     const on=i==cur,hv=hover&&hover.t=="btn"&&hover.i==i;
     R.fillStyle=on?"#2a1608":hv?"#262830":"#1b1c22";R.fillRect(b.x,b.y,b.w,b.h);
     R.strokeStyle=on?"#ff7a18":hv?"#6a6e7c":"#2d3039";R.lineWidth=2;R.strokeRect(b.x,b.y,b.w,b.h);
-    R.fillStyle=on?"#ff9d42":"#8c909c";R.textAlign="center";
-    const txt=`${i+1} ${clean(projects[i].label)}`;let fs=14;R.font=fs+"px Radio,'Courier New',monospace";
-    while(R.measureText(txt).width>b.w-12&&fs>7){fs--;R.font=fs+"px Radio,'Courier New',monospace"}
-    R.fillText(txt,b.x+b.w/2,b.y+b.h/2+fs/3);R.textAlign="left";
+    R.fillStyle=on?"#ff9d42":"#8c909c";R.textAlign="left";
+    const txt=`${i+1} ${clean(projects[i].label)}`;let fs=21;R.font=GF(fs);while(R.measureText(txt).width>b.w-40&&fs>7){fs--;R.font=GF(fs)}
+    R.fillText(txt,b.x+10,b.y+27);
+    let f2=13;R.font=GF(f2);while(R.measureText(DEST[i].name).width>b.w-34&&f2>7){f2--;R.font=GF(f2)}R.fillStyle=on?"#c07a3c":"#5a5e6a";R.fillText(DEST[i].name,b.x+10,b.y+50);
+    if(on){R.fillStyle="#ff9d42";R.font=GF(20);R.fillText(">",b.x+b.w-20,b.y+34)}
   });
+  const gh=hover&&hover.t=="go";
+  R.fillStyle=gh?"#4a2a0e":"#2a1608";R.fillRect(GGO.x,GGO.y,GGO.w,GGO.h);
+  R.shadowColor="#ff7a18";R.shadowBlur=gh?18:8+4*Math.sin(t*4);R.strokeStyle="#ff7a18";R.lineWidth=2;R.strokeRect(GGO.x,GGO.y,GGO.w,GGO.h);
+  R.fillStyle="#ffb77d";R.textAlign="center";let gf=24;R.font=GF(gf);while(R.measureText("GO  OUVRIR").width>GGO.w-24&&gf>8){gf--;R.font=GF(gf)}R.fillText("GO  OUVRIR",GGO.x+GGO.w/2,GGO.y+GGO.h/2+8);R.textAlign="left";R.shadowBlur=0;
   radioTex.needsUpdate=true;
 }
-const radio=new THREE.Group();radio.position.set(.2,.86,-.53);radio.scale.setScalar(1.12);
-radio.add(at(new THREE.Mesh(new THREE.BoxGeometry(.62,.22,.03),dark),0,0,-.01));
-const radioMesh=new THREE.Mesh(new THREE.PlaneGeometry(.58,.18125),new THREE.MeshBasicMaterial({map:radioTex,fog:false}));
+const radio=new THREE.Group();radio.position.set(.09,.865,-.53);
+radio.add(at(new THREE.Mesh(new THREE.BoxGeometry(.58,.37,.03),dark),0,0,-.01));
+const radioMesh=new THREE.Mesh(new THREE.PlaneGeometry(.54,.54*400/640),new THREE.MeshBasicMaterial({map:radioTex,fog:false}));
 radioMesh.position.z=.01;radio.add(radioMesh);scene.add(radio);
-const rGlow=spr(0xff7a18,.9,.3,.4);rGlow.position.set(.2,.86,-.46);scene.add(rGlow);
-const hz=spr(0xff2a10,.07,1);hz.position.set(.2,.995,-.52);scene.add(hz);
+const rGlow=spr(0xff7a18,1.0,.3,.4);rGlow.position.set(.09,.865,-.46);scene.add(rGlow);
+const hz=spr(0xff2a10,.07,1);hz.position.set(.3,1.05,-.52);scene.add(hz);
 /* ===== Lecteur musique : 2e autoradio sous la radio ===== */
 const MUSIC_DIR="WASTING SHIT EXCLUSIVE/";             /* dossier des morceaux (à côté de index.html) */
 const EXT=[".mp3",".m4a",".wav",".ogg",".flac",".aac"];  /* le site essaie ces extensions dans l'ordre */
@@ -1076,7 +1133,7 @@ function drawPlayer(t){
   PV.forEach((b,i)=>{pBtn(b,hv.t=="pvol"&&hv.i==i,false);const cx=b.x+b.w/2,cy=b.y+b.h/2;P.fillRect(cx-9,cy-2,18,4);if(i)P.fillRect(cx-2,cy-9,4,18)});
   playerTex.needsUpdate=true;
 }
-const player=new THREE.Group();player.position.set(.2,.63,-.53);player.scale.setScalar(1.12);
+const player=new THREE.Group();player.position.set(.2,.605,-.53);player.scale.setScalar(1.12);
 player.add(at(new THREE.Mesh(new THREE.BoxGeometry(.62,.17,.03),dark),0,0,-.01));
 const playerMesh=new THREE.Mesh(new THREE.PlaneGeometry(.58,.58*150/640),new THREE.MeshBasicMaterial({map:playerTex,fog:false}));
 playerMesh.position.z=.01;player.add(playerMesh);scene.add(player);
@@ -1112,19 +1169,18 @@ function hit(e){
     if(Math.hypot(px-PTUNE.x,py-PTUNE.y)<PTUNE.r+8)return{t:"ptune"};
     if(px>PSCR.x+12&&px<PSCR.x+PSCR.w-12&&py>PSCR.y+62&&py<PSCR.y+PSCR.h)return{t:"seek",f:Math.max(0,Math.min(1,(px-PSCR.x-12)/(PSCR.w-24)))};
     return{t:"pany"}}
-  const x=h.uv.x*640,y=(1-h.uv.y)*200;
-  if(x>SCR.x&&x<SCR.x+SCR.w&&y>SCR.y&&y<SCR.y+SCR.h)return{t:"screen"};
-  for(let i=0;i<4;i++){const b=BTN[i];if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return{t:"btn",i}}
-  if(Math.hypot(x-KNOB.x,y-KNOB.y)<KNOB.r+10)return{t:"knob"};
+  const x=h.uv.x*640,y=(1-h.uv.y)*GH;
+  for(let i=0;i<4;i++){const b=GBTN[i];if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return{t:"btn",i}}
+  if(x>GGO.x&&x<GGO.x+GGO.w&&y>GGO.y&&y<GGO.y+GGO.h)return{t:"go"};
+  for(let i=0;i<4;i++){const p=GN[DEST[i].node];if(Math.hypot(x-p[0],y-p[1])<22)return{t:"mark",i}}
   return null;
 }
 addEventListener("pointermove",e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;hover=hit(e);canvas.style.cursor=hover&&hover.t!="pany"?"pointer":"default"});
 addEventListener("wheel",e=>{if(hover&&String(hover.t)[0]=="p")setVol(vol-Math.sign(e.deltaY)*.05)},{passive:true});
 addEventListener("click",e=>{
   const h=hit(e);if(!h)return;
-  if(h.t=="screen")openProject();
-  else if(h.t=="btn")setProject(h.i);
-  else if(h.t=="knob"){knobRot+=Math.PI/4;setProject(cur+1)}
+  if(h.t=="btn"||h.t=="mark"){h.i==cur?go():setProject(h.i)}
+  else if(h.t=="go")go();
   else if(h.t=="pbtn"){h.i==0?prevTrack():h.i==1?togglePlay():nextTrack()}
   else if(h.t=="pvol")setVol(vol+(h.i?.1:-.1))
   else if(h.t=="pmute")toggleMute()
@@ -1136,7 +1192,7 @@ addEventListener("keydown",e=>{
   else if(e.key=="ArrowUp"){e.preventDefault();setVol(vol+.05)}else if(e.key=="ArrowDown"){e.preventDefault();setVol(vol-.05)}
   else if(e.key=="n"||e.key=="N")nextTrack();else if(e.key=="p"||e.key=="P")prevTrack();else if(e.key=="m"||e.key=="M")toggleMute();
   if(e.key=="ArrowRight")setProject(cur+1);else if(e.key=="ArrowLeft")setProject(cur-1);
-  else if(e.key=="Enter")openProject();else if(e.key>="1"&&e.key<="4")setProject(+e.key-1);
+  else if(e.key=="Enter")go();else if(e.key>="1"&&e.key<="4")setProject(+e.key-1);
   if(e.key=="ArrowRight")knobRot+=Math.PI/4;if(e.key=="ArrowLeft")knobRot-=Math.PI/4;
 });
 
